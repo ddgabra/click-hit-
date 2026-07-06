@@ -1,162 +1,98 @@
 # Arcanum — The Mind Oracle
 
-An original character-guessing game where players think of any character and a crystalline oracle named **Lumen** attempts to identify them through intelligent questioning.
-
-Think of a character. Answer questions. Watch the oracle divine your thoughts.
+An original, fully offline character-guessing game. Think of any character, answer Yes or No questions, and watch **Lumen** — a crystalline mind oracle — divine who hides in your thoughts.
 
 ## Features
 
-- **Real inference engine** — dynamic question selection via information gain, probabilistic candidate scoring, and adaptive guess thresholds
-- **155 starter characters** across movies, TV, games, music, sports, history, and more
-- **120 original questions** from broad to specific
-- **Guest play** — no account required
-- **User accounts** — statistics, achievements, game history
-- **Daily challenge** — same character for all players each day
-- **Teach the oracle** — submit missing characters with moderation workflow
-- **Admin dashboard** — review submissions, view metrics
+- **Fully offline** — no database, backend, accounts, or API keys
+- **Binary Yes/No gameplay** — every question and answer is strictly true or false
+- **Real inference engine** — information-gain question selection, probabilistic scoring, adaptive guess timing
+- **155 characters** across movies, TV, games, music, sports, history, and more
+- **119 original questions** with logical dependency rules
+- **Complete game flow** — category selection, think screen, questioning, guessing, victory, and defeat
+- **Local persistence** — resume games, track personal stats, export character suggestions
 - **Accessibility** — keyboard shortcuts, screen reader support, reduced motion
-- **Light/dark themes** with optional sound effects
-- **Mobile-first** responsive design
-
-## Tech Stack
-
-- **Next.js 15** (App Router) + TypeScript + React 19
-- **Tailwind CSS** for styling
-- **SQLite** + **Drizzle ORM** + **better-sqlite3** for the database
-- **NextAuth.js** for authentication
-- **Vitest** for unit tests
-- **Playwright** for end-to-end tests
+- **Light/dark themes** with procedural sound effects
+- **Static deploy** — builds to plain HTML/CSS/JS via `output: "export"`
 
 ## Quick Start
 
 ```bash
-# Install dependencies (runs migrations automatically)
 npm install
-
-# Seed the database
-npm run db:seed
-
-# Start development server
 npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000).
 
-### Default Admin Account
+### Production build
 
-After seeding:
-- **Email:** `admin@arcanum.local`
-- **Password:** `admin123456`
-
-Change these via environment variables before seeding in production.
-
-## Environment Variables
-
-Copy `.env.example` to `.env`:
-
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `DATABASE_URL` | SQLite database path | `./data/arcanum.db` |
-| `NEXTAUTH_URL` | App URL for auth | `http://localhost:3000` |
-| `NEXTAUTH_SECRET` | Auth encryption secret | (required in production) |
-| `ADMIN_EMAIL` | Bootstrap admin email | `admin@arcanum.local` |
-| `ADMIN_PASSWORD` | Bootstrap admin password | `change-me-in-production` |
-| `RATE_LIMIT_PER_MINUTE` | API rate limit | `60` |
+```bash
+npm run build
+npm run start   # serves the out/ folder
+```
 
 ## Scripts
 
 | Command | Description |
 |---------|-------------|
 | `npm run dev` | Development server |
-| `npm run build` | Production build |
-| `npm run start` | Production server |
-| `npm run test` | Unit tests |
-| `npm run test:e2e` | End-to-end tests |
+| `npm run build` | Generate data + static export to `out/` |
+| `npm run start` | Serve static build |
+| `npm run test` | Unit tests (Vitest) |
+| `npm run test:e2e` | End-to-end tests (Playwright) |
+| `npm run data:generate` | Regenerate bundled character/question data |
+| `npm run data:validate` | Validate data integrity |
 | `npm run simulate` | Run algorithm simulation |
-| `npm run db:migrate` | Run database migrations |
-| `npm run db:seed` | Seed starter data |
-| `npm run db:reset` | Delete database file |
-| `npm run db:validate` | Validate data integrity |
-| `npm run typecheck` | TypeScript check |
-| `npm run lint` | ESLint |
 
-### Simulation
+## How to Play
 
-```bash
-npm run simulate 50   # Test 50 random characters
-```
+1. Press **Play** on the home screen
+2. Optionally choose a character category
+3. Think of one character and press **I'm Ready**
+4. Answer each question with **Yes** or **No**
+5. Lumen narrows the field and makes a guess when confident
+6. Confirm or deny the guess — up to 3 guesses per game
 
-## How the Guessing Algorithm Works
+### Keyboard shortcuts
 
-1. **Candidate scoring** — Each character is scored against player answers using weighted distance (Yes=+2, Probably=+1, Unknown=0, Probably not=-1, No=-2). Contradictions apply soft penalties rather than elimination.
-
-2. **Question selection** — The next question is chosen by maximizing expected information gain (entropy reduction), weighted by question reliability and data coverage.
-
-3. **Guess thresholds** — The oracle waits at least 6 questions before guessing. It guesses when the top candidate exceeds ~58% probability with sufficient margin over the runner-up, or when the question limit (25) is reached.
-
-4. **Learning** — Player submissions are held for moderation. Approved characters and questions are added to the database with lower initial confidence.
-
-## Database Schema
-
-Key tables: `users`, `characters`, `questions`, `character_questions`, `games`, `game_answers`, `guesses`, `character_submissions`, `user_stats`, `daily_challenges`, `custom_packs`, `reports`, `data_change_history`.
-
-Migrations are in `scripts/migrate.ts`. Schema definitions are in `src/lib/db/schema.ts`.
-
-## Deployment
-
-### Vercel
-
-1. Push to GitHub and import in Vercel
-2. Set environment variables
-3. Note: SQLite works for single-instance deployments. For serverless, consider Turso (libSQL) or PostgreSQL.
-
-### Docker / VPS
-
-```bash
-npm run build
-npm run db:migrate
-npm run db:seed
-npm run start
-```
-
-Health check endpoint: `GET /api/health`
-
-## Adding Characters
-
-1. **Admin dashboard** — Approve player submissions at `/admin`
-2. **Seed data** — Edit `scripts/seed-data/characters.ts` and add tags in `scripts/seed-data/index.ts`
-3. **Re-seed** — `npm run db:reset && npm run db:migrate && npm run db:seed`
-
-## Known Limitations
-
-- SQLite is not ideal for multi-instance serverless deployments
-- Similar characters (e.g., musicians in the same genre) can be confused
-- Simulation success rate is ~48% on a random 50-character sample; well-tagged characters perform better
-- Custom character packs have schema support but minimal UI
-- Magic-link authentication is not yet implemented (email/password only)
-- Character images are not included in the starter dataset
+| Key | Action |
+|-----|--------|
+| Y or → | Yes |
+| N or ← | No |
+| Backspace | Previous question |
+| Escape | Pause menu |
 
 ## Project Structure
 
 ```
 src/
-  app/           # Next.js pages and API routes
-  components/    # UI components, mascot, providers
-  features/      # (reserved for feature modules)
+  app/              # Pages (landing, play, game, how-to-play, credits)
+  components/       # UI, mascot (Lumen), game screens
+  data/             # Bundled characters, questions, categories (generated)
   lib/
-    inference/   # Guessing engine (scoring, question selection)
-    db/          # Database schema and connection
-    game/        # Game service layer
-    auth/        # Authentication
-    validation/  # Zod schemas
-  types/         # Shared TypeScript types
+    inference/      # Binary guessing engine
+    game/           # Client-side game state
+    storage/        # LocalStorage preferences and stats
+  types/            # Shared TypeScript types
 scripts/
-  seed-data/     # Starter characters and questions
-  migrate.ts     # Database migration
-  seed.ts        # Data seeding
-  simulate.ts    # Algorithm evaluation
-tests/           # Unit and e2e tests
+  seed-data/        # Source character/question definitions
+  generate-data.ts  # Builds src/data/ from seed definitions
+  validate.ts       # Data integrity checks
+  simulate.ts       # Algorithm evaluation
+tests/              # Unit and e2e tests
 ```
+
+## Adding Characters
+
+1. Edit `scripts/seed-data/characters.ts` and tag mappings in `scripts/generate-data.ts`
+2. Run `npm run data:generate`
+3. Run `npm run data:validate`
+
+Players can optionally export a JSON suggestion file from the defeat screen for local reference.
+
+## Privacy
+
+All data stays on your device. See the in-app Privacy page or `/privacy`.
 
 ## License
 

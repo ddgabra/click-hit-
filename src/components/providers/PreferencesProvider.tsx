@@ -1,44 +1,33 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
-
-interface Preferences {
-  theme: "light" | "dark";
-  sound: boolean;
-  reducedMotion: boolean;
-}
+import {
+  loadPreferences,
+  savePreferences as persistPreferences,
+} from "@/lib/storage/local";
+import type { Preferences } from "@/types";
 
 interface PreferencesContextValue extends Preferences {
   setTheme: (theme: "light" | "dark") => void;
   toggleTheme: () => void;
   setSound: (sound: boolean) => void;
   toggleSound: () => void;
+  setMusic: (music: boolean) => void;
+  toggleMusic: () => void;
+  setReducedMotion: (reducedMotion: boolean) => void;
+  toggleReducedMotion: () => void;
+  setDeveloperMode: (developerMode: boolean) => void;
 }
 
 const PreferencesContext = createContext<PreferencesContextValue | null>(null);
-
-const STORAGE_KEY = "arcanum-preferences";
-
-function loadPreferences(): Preferences {
-  if (typeof window === "undefined") {
-    return { theme: "dark", sound: true, reducedMotion: false };
-  }
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) return JSON.parse(stored);
-  } catch {
-    /* ignore */
-  }
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-  return { theme: prefersDark ? "dark" : "light", sound: true, reducedMotion };
-}
 
 export function PreferencesProvider({ children }: { children: React.ReactNode }) {
   const [prefs, setPrefs] = useState<Preferences>({
     theme: "dark",
     sound: true,
+    music: false,
     reducedMotion: false,
+    developerMode: false,
   });
   const [mounted, setMounted] = useState(false);
 
@@ -51,7 +40,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
 
   const save = useCallback((next: Preferences) => {
     setPrefs(next);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    persistPreferences(next);
     document.documentElement.classList.toggle("dark", next.theme === "dark");
   }, []);
 
@@ -73,9 +62,43 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     save({ ...prefs, sound: !prefs.sound });
   }, [prefs, save]);
 
+  const setMusic = useCallback(
+    (music: boolean) => save({ ...prefs, music }),
+    [prefs, save]
+  );
+
+  const toggleMusic = useCallback(() => {
+    save({ ...prefs, music: !prefs.music });
+  }, [prefs, save]);
+
+  const setReducedMotion = useCallback(
+    (reducedMotion: boolean) => save({ ...prefs, reducedMotion }),
+    [prefs, save]
+  );
+
+  const toggleReducedMotion = useCallback(() => {
+    save({ ...prefs, reducedMotion: !prefs.reducedMotion });
+  }, [prefs, save]);
+
+  const setDeveloperMode = useCallback(
+    (developerMode: boolean) => save({ ...prefs, developerMode }),
+    [prefs, save]
+  );
+
   return (
     <PreferencesContext.Provider
-      value={{ ...prefs, setTheme, toggleTheme, setSound, toggleSound }}
+      value={{
+        ...prefs,
+        setTheme,
+        toggleTheme,
+        setSound,
+        toggleSound,
+        setMusic,
+        toggleMusic,
+        setReducedMotion,
+        toggleReducedMotion,
+        setDeveloperMode,
+      }}
     >
       <div className={mounted ? undefined : "min-h-screen bg-arcanum-bg"}>
         {children}

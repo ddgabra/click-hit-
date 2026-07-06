@@ -1,0 +1,62 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-bg: #f8f7fc;
+  --color-surface: #ffffff;
+  --color-border: #e2e0ec;
+  --color-text: #1a1625;
+  --color-muted: #6b6578;
+  --color-accent: #6c3ce0;
+  --color-accent2: #00b4d8;
+  --color-glow: #6c3ce033;
+  --color-success: #10b981;
+  --color-danger: #ef4444;
+  --font-display: "Georgia", serif;
+  --font-body: system-ui, -apple-system, sans-serif;
+}
+
+.dark {
+  --color-bg: #0d0b14;
+  --color-surface: #161222;
+  --color-border: #2a2438;
+  --color-text: #f0edf5;
+  --color-muted: #9b94a8;
+  --color-accent: #8b5cf6;
+  --color-accent2: #22d3ee;
+  --color-glow: #8b5cf633;
+  --color-success: #34d399;
+  --color-danger: #f87171;
+}
+
+@layer base {
+  html {
+    @apply scroll-smooth;
+  }
+
+  body {
+    @apply bg-arcanum-bg text-arcanum-text font-body antialiased;
+    min-height: 100dvh;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer utilities {
+  .text-gradient {
+    @apply bg-gradient-to-r from-arcanum-accent to-arcanum-accent2 bg-clip-text text-transparent;
+  }
+
+  .glow-border {
+    box-shadow: 0 0 20px var(--color-glow);
+  }
+}

@@ -2,147 +2,164 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Header, Footer } from "@/components/layout/Header";
 import { Button } from "@/components/ui/Button";
 import { LumenMascot } from "@/components/brand/LumenMascot";
-import { useSessionId } from "@/hooks/useSession";
-
-interface GlobalStats {
-  gamesPlayed: number;
-  successfulGuesses: number;
-  charactersKnown: number;
-}
+import { ThemeToggle, SoundToggle } from "@/components/ui/Toggles";
+import {
+  getStatsSummary,
+  hasResumableGame,
+  resetAllLocalData,
+} from "@/lib/storage/local";
+import { CHARACTERS, QUESTIONS } from "@/data";
 
 export default function HomePage() {
-  const sessionId = useSessionId();
-  const [stats, setStats] = useState<GlobalStats | null>(null);
-  const [dailyCompleted, setDailyCompleted] = useState(false);
+  const router = useRouter();
+  const [stats, setStats] = useState<ReturnType<typeof getStatsSummary> | null>(null);
+  const [canResume, setCanResume] = useState(false);
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
 
   useEffect(() => {
-    if (!sessionId) return;
-    fetch(`/api/stats?sessionId=${sessionId}`)
-      .then((r) => r.json())
-      .then((data) => {
-        setStats(data.stats);
-        setDailyCompleted(data.daily?.completed ?? false);
-      })
-      .catch(() => {});
-  }, [sessionId]);
+    setStats(getStatsSummary());
+    setCanResume(hasResumableGame());
+  }, []);
+
+  function handleReset() {
+    resetAllLocalData();
+    setStats(getStatsSummary());
+    setCanResume(false);
+    setShowResetConfirm(false);
+  }
 
   return (
     <>
-      <Header>
-        <Link href="/auth/signin">
-          <Button variant="ghost" size="sm">
-            Sign in
-          </Button>
-        </Link>
+      <Header showControls={false}>
+        <div className="flex items-center gap-2">
+          <SoundToggle />
+          <ThemeToggle />
+        </div>
       </Header>
 
       <main className="flex-1">
-        <section className="mx-auto max-w-5xl px-4 py-16 md:py-24 text-center">
-          <div className="flex justify-center mb-8">
+        <section className="mx-auto max-w-5xl px-4 py-12 md:py-20 text-center">
+          <div className="flex justify-center mb-6">
             <LumenMascot size="lg" mood="idle" />
           </div>
 
-          <h1 className="font-display text-4xl md:text-6xl font-bold mb-4">
+          <h1 className="font-display text-4xl md:text-6xl font-bold mb-3">
             <span className="text-gradient">Arcanum</span>
           </h1>
           <p className="text-xl md:text-2xl text-arcanum-muted mb-2">
             The Mind Oracle
           </p>
-          <p className="text-lg text-arcanum-muted max-w-xl mx-auto mb-10">
-            Think of any character — real or fictional. Answer a few questions,
-            and watch the oracle divine who hides in your thoughts.
+          <p className="text-base md:text-lg text-arcanum-muted max-w-lg mx-auto mb-8">
+            Think of any character. Answer Yes or No. Watch Lumen divine who hides
+            in your thoughts.
           </p>
 
-          <div className="flex flex-col sm:flex-row gap-4 justify-center mb-16">
+          <div className="flex flex-col sm:flex-row gap-3 justify-center mb-6">
             <Link href="/play">
-              <Button size="lg" className="w-full sm:w-auto min-w-[200px]">
-                Play Now
+              <Button size="lg" className="w-full sm:w-auto min-w-[220px] text-lg">
+                Play
               </Button>
             </Link>
-            {!dailyCompleted && (
-              <Link href="/play?daily=true">
-                <Button variant="secondary" size="lg" className="w-full sm:w-auto">
-                  Daily Challenge
-                </Button>
-              </Link>
+            {canResume && (
+              <Button
+                size="lg"
+                variant="secondary"
+                className="w-full sm:w-auto"
+                onClick={() => router.push("/game")}
+              >
+                Resume Game
+              </Button>
             )}
           </div>
 
-          {stats && (
-            <div className="grid grid-cols-3 gap-4 max-w-lg mx-auto mb-16">
+          <div className="flex flex-wrap justify-center gap-4 text-sm text-arcanum-muted mb-12">
+            <Link href="/how-to-play" className="hover:text-arcanum-accent transition-colors">
+              How to Play
+            </Link>
+            <Link href="/credits" className="hover:text-arcanum-accent transition-colors">
+              Credits
+            </Link>
+            <Link href="/privacy" className="hover:text-arcanum-accent transition-colors">
+              Privacy
+            </Link>
+            <button
+              onClick={() => setShowResetConfirm(true)}
+              className="hover:text-arcanum-danger transition-colors"
+            >
+              Reset Local Data
+            </button>
+          </div>
+
+          {stats && stats.gamesPlayed > 0 && (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 max-w-2xl mx-auto mb-12">
               <StatCard label="Games played" value={stats.gamesPlayed} />
-              <StatCard label="Characters known" value={stats.charactersKnown} />
+              <StatCard label="Oracle wins" value={stats.correctGuesses} />
+              <StatCard label="Accuracy" value={`${stats.accuracy}%`} />
               <StatCard
-                label="Success rate"
-                value={
-                  stats.gamesPlayed > 0
-                    ? `${Math.round((stats.successfulGuesses / stats.gamesPlayed) * 100)}%`
-                    : "—"
-                }
+                label="Best guess"
+                value={stats.bestQuestionCount ?? "—"}
+                suffix={stats.bestQuestionCount ? " questions" : ""}
               />
             </div>
           )}
-        </section>
 
-        <section className="bg-arcanum-surface border-y border-arcanum-border">
-          <div className="mx-auto max-w-5xl px-4 py-16">
-            <h2 className="font-display text-2xl md:text-3xl font-bold text-center mb-12">
-              How it works
-            </h2>
-            <div className="grid md:grid-cols-3 gap-8">
-              <Step
-                number={1}
-                title="Think of a character"
-                description="Anyone — a movie hero, musician, athlete, historical figure, or game character."
-              />
-              <Step
-                number={2}
-                title="Answer questions"
-                description="Arcanum asks clever questions. Answer honestly with Yes, Probably, Don't know, Probably not, or No."
-              />
-              <Step
-                number={3}
-                title="The oracle reveals"
-                description="When confident enough, Arcanum makes its guess. Correct it if wrong, or teach it someone new."
-              />
-            </div>
-          </div>
+          <p className="text-xs text-arcanum-muted max-w-md mx-auto">
+            {CHARACTERS.length} characters · {QUESTIONS.length} questions · Runs
+            entirely offline in your browser. No accounts, no servers.
+          </p>
         </section>
       </main>
 
       <Footer />
+
+      {showResetConfirm && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm reset"
+        >
+          <div className="bg-arcanum-surface rounded-2xl p-6 w-full max-w-sm border border-arcanum-border">
+            <h2 className="font-display text-xl font-bold mb-3">Reset local data?</h2>
+            <p className="text-sm text-arcanum-muted mb-6">
+              This clears your statistics, preferences, and any saved game on this
+              device. It cannot be undone.
+            </p>
+            <div className="grid gap-2">
+              <Button variant="danger" onClick={handleReset}>
+                Yes, reset everything
+              </Button>
+              <Button variant="ghost" onClick={() => setShowResetConfirm(false)}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }
 
-function StatCard({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="bg-arcanum-bg rounded-xl p-4 border border-arcanum-border">
-      <div className="text-2xl font-bold text-arcanum-accent">{value}</div>
-      <div className="text-xs text-arcanum-muted mt-1">{label}</div>
-    </div>
-  );
-}
-
-function Step({
-  number,
-  title,
-  description,
+function StatCard({
+  label,
+  value,
+  suffix = "",
 }: {
-  number: number;
-  title: string;
-  description: string;
+  label: string;
+  value: string | number;
+  suffix?: string;
 }) {
   return (
-    <div className="text-center">
-      <div className="w-10 h-10 rounded-full bg-arcanum-accent/10 text-arcanum-accent font-bold flex items-center justify-center mx-auto mb-4">
-        {number}
+    <div className="bg-arcanum-surface rounded-xl p-3 border border-arcanum-border">
+      <div className="text-xl font-bold text-arcanum-accent">
+        {value}
+        {suffix && <span className="text-sm font-normal">{suffix}</span>}
       </div>
-      <h3 className="font-semibold text-lg mb-2">{title}</h3>
-      <p className="text-arcanum-muted text-sm">{description}</p>
+      <div className="text-xs text-arcanum-muted mt-1">{label}</div>
     </div>
   );
 }

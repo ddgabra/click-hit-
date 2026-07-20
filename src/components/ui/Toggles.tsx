@@ -56,3 +56,45 @@ export function SoundToggle({ className }: { className?: string }) {
     </button>
   );
 }
+
+export function MusicToggle({ className }: { className?: string }) {
+  const { music, toggleMusic } = usePreferences();
+
+  return (
+    <button
+      onClick={toggleMusic}
+      className={cn(
+        "p-2 rounded-lg text-arcanum-muted hover:text-arcanum-text hover:bg-arcanum-surface transition-colors",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-arcanum-accent",
+        className
+      )}
+      aria-label={music ? "Disable ambient music" : "Enable ambient music"}
+      aria-pressed={music}
+    >
+      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z" />
+      </svg>
+    </button>
+  );
+}
+
+export function MotionToggle({ className }: { className?: string }) {
+  const { reducedMotion, toggleReducedMotion } = usePreferences();
+
+  return (
+    <button
+      onClick={toggleReducedMotion}
+      className={cn(
+        "p-2 rounded-lg text-arcanum-muted hover:text-arcanum-text hover:bg-arcanum-surface transition-colors",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-arcanum-accent",
+        className
+      )}
+      aria-label={reducedMotion ? "Enable animations" : "Reduce motion"}
+      aria-pressed={reducedMotion}
+    >
+      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+      </svg>
+    </button>
+  );
+}

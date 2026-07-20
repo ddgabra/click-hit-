@@ -35,11 +35,14 @@ export function Footer() {
       <div className="mx-auto max-w-5xl px-4 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-arcanum-muted">
         <p>&copy; {new Date().getFullYear()} Arcanum. All rights reserved.</p>
         <div className="flex gap-6">
+          <Link href="/how-to-play" className="hover:text-arcanum-text transition-colors">
+            How to Play
+          </Link>
+          <Link href="/credits" className="hover:text-arcanum-text transition-colors">
+            Credits
+          </Link>
           <Link href="/privacy" className="hover:text-arcanum-text transition-colors">
             Privacy
-          </Link>
-          <Link href="/terms" className="hover:text-arcanum-text transition-colors">
-            Terms
           </Link>
         </div>
       </div>

@@ -4,44 +4,54 @@ export default function PrivacyPage() {
   return (
     <>
       <Header />
-      <main className="flex-1 mx-auto max-w-2xl px-4 py-12 prose prose-invert">
+      <main className="flex-1 mx-auto max-w-2xl px-4 py-12">
         <h1 className="font-display text-3xl font-bold text-arcanum-text">
           Privacy Policy
         </h1>
-        <p className="text-arcanum-muted mt-4">
-          Last updated: July 2026
-        </p>
+        <p className="text-arcanum-muted mt-4">Last updated: July 2026</p>
 
-        <section className="mt-8 space-y-4 text-arcanum-muted">
-          <h2 className="text-xl font-semibold text-arcanum-text">What we collect</h2>
-          <p>
-            Arcanum collects minimal data to provide the game experience. Guest players
-            are identified by an anonymous session ID stored in your browser. Registered
-            users provide an email address and display name.
-          </p>
+        <section className="mt-8 space-y-6 text-arcanum-muted">
+          <div>
+            <h2 className="text-xl font-semibold text-arcanum-text mb-2">
+              Fully offline by design
+            </h2>
+            <p>
+              Arcanum runs entirely in your browser. There is no backend server,
+              no database, no user accounts, and no data sent to the cloud during
+              gameplay.
+            </p>
+          </div>
 
-          <h2 className="text-xl font-semibold text-arcanum-text">Game data</h2>
-          <p>
-            We store game sessions, answers, and guess outcomes to improve the oracle
-            and provide statistics. This data is not sold to third parties.
-          </p>
+          <div>
+            <h2 className="text-xl font-semibold text-arcanum-text mb-2">
+              Local storage
+            </h2>
+            <p>
+              We use your browser&apos;s local storage to save preferences (theme,
+              sound, reduced motion), personal statistics, and in-progress games.
+              This data never leaves your device unless you export it yourself.
+            </p>
+          </div>
 
-          <h2 className="text-xl font-semibold text-arcanum-text">Cookies and storage</h2>
-          <p>
-            We use local storage for preferences (theme, sound) and session identification.
-            Authentication uses secure session cookies when you sign in.
-          </p>
+          <div>
+            <h2 className="text-xl font-semibold text-arcanum-text mb-2">
+              No tracking
+            </h2>
+            <p>
+              Arcanum does not use analytics trackers, advertising networks, or
+              third-party cookies.
+            </p>
+          </div>
 
-          <h2 className="text-xl font-semibold text-arcanum-text">Your rights</h2>
-          <p>
-            You may delete your account at any time from your profile page. This removes
-            your personal information while preserving anonymized game statistics.
-          </p>
-
-          <h2 className="text-xl font-semibold text-arcanum-text">Contact</h2>
-          <p>
-            For privacy inquiries, contact admin@arcanum.local.
-          </p>
+          <div>
+            <h2 className="text-xl font-semibold text-arcanum-text mb-2">
+              Resetting your data
+            </h2>
+            <p>
+              You can clear all locally stored data at any time from the
+              &quot;Reset Local Data&quot; option on the home page.
+            </p>
+          </div>
         </section>
       </main>
       <Footer />

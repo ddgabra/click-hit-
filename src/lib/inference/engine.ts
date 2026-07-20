@@ -1,39 +1,16 @@
 import {
-  AnswerValue,
-  ANSWER_WEIGHTS,
   CandidateScore,
   CharacterProfile,
   ENGINE_CONFIG,
   GameAnswer,
   GuessResult,
+  QuestionCondition,
   QuestionProfile,
 } from "@/types";
 
-const EXPECTED_WEIGHTS: Record<AnswerValue, number> = {
-  yes: 2,
-  probably: 1,
-  unknown: 0,
-  probably_not: -1,
-  no: -2,
-};
-
-function answerDistance(
-  playerAnswer: AnswerValue,
-  expected: AnswerValue
-): number {
-  const playerW = ANSWER_WEIGHTS[playerAnswer];
-  const expectedW = EXPECTED_WEIGHTS[expected];
-
-  if (playerAnswer === "unknown" || expected === "unknown") {
-    return ENGINE_CONFIG.UNKNOWN_DISCOUNT;
-  }
-
-  const diff = Math.abs(playerW - expectedW);
-  if (diff === 0) return 0;
-  if (diff === 1) return 0.5;
-  if (diff === 2) return 1.2;
-  if (diff === 3) return 2.0;
-  return 2.5;
+function binaryEntropy(p: number): number {
+  if (p <= 0 || p >= 1) return 0;
+  return -p * Math.log2(p) - (1 - p) * Math.log2(1 - p);
 }
 
 export function scoreCandidate(
@@ -44,61 +21,45 @@ export function scoreCandidate(
   if (rejectedIds.includes(character.id)) {
     return {
       characterId: character.id,
-      score: -ENGINE_CONFIG.REJECTED_PENALTY * 10,
+      score: -ENGINE_CONFIG.REJECTED_PENALTY,
       probability: 0,
       contradictions: 0,
+      matches: 0,
     };
   }
 
-  let totalScore = 0;
-  let maxPossible = 0;
+  let score = character.popularityWeight * ENGINE_CONFIG.POPULARITY_WEIGHT;
   let contradictions = 0;
-  let matchedQuestions = 0;
+  let matches = 0;
+  let answered = 0;
 
   for (const answer of answers) {
-    const charAnswer = character.answers.get(answer.questionId);
-    if (!charAnswer) continue;
+    const expected = character.answers[answer.questionId];
+    if (expected === undefined) continue;
 
-    matchedQuestions++;
-    const distance = answerDistance(answer.value, charAnswer.value);
-    const weight = charAnswer.confidence;
-
-    if (distance >= 2) {
-      contradictions++;
-    }
-
-    if (distance === 0) {
-      totalScore += 3 * weight;
-    } else if (distance <= 1) {
-      totalScore += 1.5 * weight;
-    } else if (distance <= 2) {
-      totalScore -= 0.5 * weight;
+    answered++;
+    if (expected === answer.answer) {
+      matches++;
+      score += ENGINE_CONFIG.MATCH_WEIGHT;
     } else {
-      totalScore -= 2 * weight;
+      contradictions++;
+      score -= ENGINE_CONFIG.MISMATCH_WEIGHT;
     }
-    maxPossible += 3 * weight;
   }
 
-  const popularityBonus =
-    character.popularity * ENGINE_CONFIG.POPULARITY_WEIGHT * answers.length;
-  totalScore += popularityBonus;
+  score -= contradictions * ENGINE_CONFIG.CONTRADICTION_PENALTY;
 
-  const contradictionPenalty =
-    contradictions * ENGINE_CONFIG.CONTRADICTION_PENALTY;
-  totalScore -= contradictionPenalty;
-
-  const coverage =
-    answers.length > 0 ? matchedQuestions / answers.length : 0.5;
-  const normalizedScore =
-    maxPossible > 0
-      ? (totalScore / maxPossible) * coverage
-      : character.popularity * 0.1;
+  if (answers.length > 0 && answered > 0) {
+    const coverage = answered / answers.length;
+    score *= 0.5 + coverage * 0.5;
+  }
 
   return {
     characterId: character.id,
-    score: normalizedScore,
+    score,
     probability: 0,
     contradictions,
+    matches,
   };
 }
 
@@ -107,30 +68,43 @@ export function scoreAllCandidates(
   answers: GameAnswer[],
   rejectedIds: string[]
 ): CandidateScore[] {
-  const scores = characters.map((c) =>
-    scoreCandidate(c, answers, rejectedIds)
-  );
+  const scores = characters.map((c) => scoreCandidate(c, answers, rejectedIds));
 
-  const minScore = Math.min(...scores.map((s) => s.score));
+  const eligible = scores.filter((s) => !rejectedIds.includes(s.characterId));
+  const minScore = Math.min(...eligible.map((s) => s.score), 0);
   const shifted = scores.map((s) => ({
     ...s,
-    score: s.score - minScore + 0.001,
+    score: rejectedIds.includes(s.characterId)
+      ? s.score
+      : s.score - minScore + 0.001,
   }));
 
-  const total = shifted.reduce((sum, s) => sum + s.score, 0);
+  const total = shifted
+    .filter((s) => !rejectedIds.includes(s.characterId))
+    .reduce((sum, s) => sum + Math.max(s.score, 0.001), 0);
+
   return shifted
     .map((s) => ({
       ...s,
-      probability: total > 0 ? s.score / total : 1 / scores.length,
+      probability:
+        rejectedIds.includes(s.characterId) || total <= 0
+          ? 0
+          : Math.max(s.score, 0.001) / total,
     }))
     .sort((a, b) => b.probability - a.probability);
 }
 
-function entropy(probs: number[]): number {
-  return probs.reduce((e, p) => {
-    if (p <= 0) return e;
-    return e - p * Math.log2(p);
-  }, 0);
+export function isQuestionEligible(
+  questionId: string,
+  answers: GameAnswer[],
+  dependencies: QuestionCondition[]
+): boolean {
+  for (const dep of dependencies) {
+    if (dep.questionId !== questionId) continue;
+    const parent = answers.find((a) => a.questionId === dep.dependsOnQuestionId);
+    if (!parent || parent.answer !== dep.requiredAnswer) return false;
+  }
+  return true;
 }
 
 export function calculateInformationGain(
@@ -138,57 +112,55 @@ export function calculateInformationGain(
   characters: CharacterProfile[],
   currentScores: CandidateScore[]
 ): number {
-  const activeChars = characters.filter((c) => {
-    const score = currentScores.find((s) => s.characterId === c.id);
-    return score && score.probability > 0.001;
-  });
+  const weightMap = new Map(
+    currentScores.map((s) => [s.characterId, s.probability])
+  );
 
-  if (activeChars.length <= 1) return 0;
+  let yesWeight = 0;
+  let noWeight = 0;
+  let coveredWeight = 0;
+  const totalWeight = currentScores
+    .filter((s) => s.probability > 0.001)
+    .reduce((sum, s) => sum + s.probability, 0);
 
-  const buckets: Record<AnswerValue, number> = {
-    yes: 0,
-    probably: 0,
-    unknown: 0,
-    probably_not: 0,
-    no: 0,
-  };
+  if (totalWeight <= 0) return -1;
 
-  let charsWithData = 0;
-  for (const char of activeChars) {
-    const answer = char.answers.get(question.id);
-    if (!answer) {
-      buckets.unknown +=
-        currentScores.find((s) => s.characterId === char.id)?.probability ?? 0;
-      continue;
-    }
-    charsWithData++;
-    const prob =
-      currentScores.find((s) => s.characterId === char.id)?.probability ?? 0;
-    buckets[answer.value] += prob;
+  for (const char of characters) {
+    const weight = weightMap.get(char.id) ?? 0;
+    if (weight <= 0.001) continue;
+
+    const answer = char.answers[question.id];
+    if (answer === undefined) continue;
+
+    coveredWeight += weight;
+    if (answer) yesWeight += weight;
+    else noWeight += weight;
   }
 
-  const dataRatio = charsWithData / activeChars.length;
-  if (dataRatio < 0.15) return -1;
+  const coverage = coveredWeight / totalWeight;
+  if (coverage < ENGINE_CONFIG.MIN_COVERAGE_RATIO) return -1;
 
-  const total = Object.values(buckets).reduce((a, b) => a + b, 0);
-  if (total <= 0) return -1;
+  const pYes = yesWeight / coveredWeight;
+  const entropy = binaryEntropy(pYes);
+  const priorityBoost = (question.priority ?? 0) * 0.05;
 
-  const probs = Object.values(buckets).map((b) => b / total);
-  const questionEntropy = entropy(probs);
-
-  const maxEntropy = Math.log2(5);
-  const normalizedGain = questionEntropy / maxEntropy;
-
-  return normalizedGain * question.reliability * dataRatio;
+  return entropy * coverage + priorityBoost;
 }
 
 export function selectNextQuestion(
   questions: QuestionProfile[],
   characters: CharacterProfile[],
   currentScores: CandidateScore[],
-  askedIds: string[]
+  askedIds: string[],
+  answers: GameAnswer[],
+  dependencies: QuestionCondition[]
 ): QuestionProfile | null {
-  const available = questions.filter((q) => !askedIds.includes(q.id));
+  const available = questions.filter(
+    (q) =>
+      !askedIds.includes(q.id) &&
+      isQuestionEligible(q.id, answers, dependencies)
+  );
+
   if (available.length === 0) return null;
 
   let best: QuestionProfile | null = null;
@@ -202,13 +174,14 @@ export function selectNextQuestion(
     }
   }
 
-  return best;
+  return bestGain > 0 ? best : available[0] ?? null;
 }
 
 export function shouldMakeGuess(
   scores: CandidateScore[],
   questionCount: number,
-  rejectedIds: string[]
+  rejectedIds: string[],
+  guessCount: number
 ): GuessResult {
   const eligible = scores.filter(
     (s) => !rejectedIds.includes(s.characterId) && s.probability > 0
@@ -223,9 +196,27 @@ export function shouldMakeGuess(
     };
   }
 
+  if (guessCount >= ENGINE_CONFIG.MAX_GUESSES) {
+    return {
+      shouldGuess: false,
+      characterId: null,
+      confidence: eligible[0].probability,
+      reason: "max_guesses",
+    };
+  }
+
   const top = eligible[0];
   const second = eligible[1];
   const margin = second ? top.probability - second.probability : top.probability;
+
+  if (eligible.length === 1 && questionCount >= 3) {
+    return {
+      shouldGuess: true,
+      characterId: top.characterId,
+      confidence: top.probability,
+      reason: "only_candidate",
+    };
+  }
 
   if (questionCount >= ENGINE_CONFIG.MAX_QUESTIONS) {
     return {
@@ -237,10 +228,7 @@ export function shouldMakeGuess(
   }
 
   if (questionCount < ENGINE_CONFIG.MIN_QUESTIONS_BEFORE_GUESS) {
-    if (
-      top.probability >= 0.95 &&
-      margin >= ENGINE_CONFIG.GUESS_MARGIN_THRESHOLD
-    ) {
+    if (top.probability >= 0.92 && margin >= ENGINE_CONFIG.GUESS_MARGIN_THRESHOLD) {
       return {
         shouldGuess: true,
         characterId: top.characterId,
@@ -268,11 +256,7 @@ export function shouldMakeGuess(
     };
   }
 
-  if (
-    questionCount >= 18 &&
-    top.probability >= 0.45 &&
-    margin >= 0.08
-  ) {
+  if (questionCount >= 18 && top.probability >= 0.4 && margin >= 0.08) {
     return {
       shouldGuess: true,
       characterId: top.characterId,
@@ -294,6 +278,7 @@ export function recalculateAfterBacktrack(
   answers: GameAnswer[],
   rejectedIds: string[],
   questions: QuestionProfile[],
+  dependencies: QuestionCondition[],
   truncateToOrder: number
 ): {
   scores: CandidateScore[];
@@ -311,16 +296,18 @@ export function recalculateAfterBacktrack(
     questions,
     characters,
     scores,
-    askedIds
+    askedIds,
+    truncated,
+    dependencies
   );
-  const guess = shouldMakeGuess(scores, truncated.length, rejectedIds);
-
-  return {
+  const guess = shouldMakeGuess(
     scores,
-    truncatedAnswers: truncated,
-    nextQuestion,
-    guess,
-  };
+    truncated.length,
+    rejectedIds,
+    0
+  );
+
+  return { scores, truncatedAnswers: truncated, nextQuestion, guess };
 }
 
 export function confidenceLabel(confidence: number): string {
@@ -329,4 +316,12 @@ export function confidenceLabel(confidence: number): string {
   if (confidence >= 0.6) return "Fairly sure";
   if (confidence >= 0.45) return "Taking a guess";
   return "Unsure";
+}
+
+export function filterCharactersByCategory(
+  characters: CharacterProfile[],
+  categoryId: string
+): CharacterProfile[] {
+  if (categoryId === "any") return characters;
+  return characters.filter((c) => c.categoryIds.includes(categoryId));
 }
